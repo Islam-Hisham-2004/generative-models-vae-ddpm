@@ -7,7 +7,7 @@ Implementation and comparison of two deep generative models built from scratch i
 
 The project was developed for **GenCV003 — CV Engineer Assignment**.
 
-Both models were trained and evaluated on **CIFAR-10**. The repository includes the final training notebooks, evaluation results, comparison figures, inference pipelines, and technical report.
+Both models were trained and evaluated on **CIFAR-10**. The repository contains the final training notebooks, evaluation results, comparison figures, standalone inference pipelines, pretrained checkpoint instructions, and the final technical report.
 
 ---
 
@@ -36,7 +36,7 @@ CIFAR-10 contains:
 - 10 object classes
 - RGB images with resolution 32 × 32
 
-The dataset is downloaded automatically by the training notebooks through `torchvision`, so it does not need to be included in the repository.
+The training notebooks handle CIFAR-10 preparation through `torchvision` / the notebook dataset-loading workflow, so the dataset is not included in the Git repository.
 
 ---
 
@@ -48,7 +48,6 @@ The dataset is downloaded automatically by the training notebooks through `torch
 │   └── README.md
 │
 ├── docs/
-│   ├── VAE-vs-DDPM-Report.docx
 │   └── VAE-vs-DDPM-Report.pdf
 │
 ├── inference/
@@ -70,7 +69,7 @@ The dataset is downloaded automatically by the training notebooks through `torch
 └── requirements.txt
 ```
 
-The `results/` directory contains the final metrics, training histories, generated samples, and comparison figures used in the report.
+The `results/` directory contains the final metrics, training histories, generated samples, and comparison figures used in the technical report.
 
 ---
 
@@ -79,11 +78,9 @@ The `results/` directory contains the final metrics, training histories, generat
 ## 1. Clone the Repository
 
 ```bash
-git clone <REPOSITORY_URL>
-cd <REPOSITORY_FOLDER>
+git clone https://github.com/Islam-Hisham-2004/generative-models-vae-ddpm.git
+cd generative-models-vae-ddpm
 ```
-
-Replace `<REPOSITORY_URL>` with the final GitHub repository URL.
 
 ---
 
@@ -111,28 +108,28 @@ source .venv/bin/activate
 pip install -r requirements.txt
 ```
 
-A CUDA-capable GPU is recommended for training and DDPM sampling, but the provided inference scripts automatically fall back to CPU when CUDA is unavailable.
+A CUDA-capable GPU is strongly recommended for training and DDPM sampling.
+
+The standalone inference scripts automatically use CUDA when available and fall back to CPU otherwise.
+
+> The final training and evaluation experiments were developed and executed mainly in Kaggle notebooks. The local inference scripts can also be run independently after downloading the pretrained checkpoints.
 
 ---
 
 # Pretrained Model Weights
 
-The trained checkpoints are not stored directly in the Git repository because of their size.
+The trained model checkpoints are distributed through the GitHub Release because of their size and are not stored directly in the Git repository.
 
-Before running the inference pipelines, download both pretrained model weights from the project release:
+Download both pretrained model weights from:
+
+**https://github.com/Islam-Hisham-2004/generative-models-vae-ddpm/releases/tag/v1.0**
+
+Required files:
 
 - `vae_best.pt`
 - `ddpm_best.pt`
 
-**Model download:** `<GITHUB_RELEASE_URL>`
-
-Place both files inside:
-
-```text
-checkpoints/
-```
-
-The final structure should be:
+Place both files inside the repository:
 
 ```text
 checkpoints/
@@ -140,107 +137,154 @@ checkpoints/
 └── ddpm_best.pt
 ```
 
-The inference scripts expect these filenames and locations by default.
+These exact filenames and paths are expected by the inference scripts.
 
 ---
 
 # Quick Inference
 
-The repository provides independent inference pipelines for both trained models.
+The repository provides two standalone inference pipelines:
+
+```text
+inference/generate_vae.py
+inference/generate_ddpm.py
+```
 
 Both scripts:
 
 - Automatically detect CUDA when available.
-- Fall back to CPU otherwise.
-- Load the corresponding trained checkpoint.
-- Generate new random samples on every run.
-- Save individual generated images.
-- Save a generated image grid.
-- Store each execution in a separate timestamped run directory.
+- Fall back to CPU when CUDA is unavailable.
+- Load the corresponding pretrained checkpoint.
+- Generate new random images on every execution.
+- Use 10 generated images by default.
+- Allow the number of generated images to be changed using `--num-samples`.
+- Save each generated image individually.
+- Save a visualization grid.
+- Store every execution in a separate timestamped output directory.
 
-The default number of generated samples is **10** and can be changed using `--num-samples`.
+The `inference_outputs/` directory is created automatically when inference is executed and is therefore not stored in Git.
 
 ---
 
 ## VAE Inference
 
-Run:
+Make sure `vae_best.pt` exists in:
+
+```text
+checkpoints/vae_best.pt
+```
+
+Then run:
 
 ```bash
 python inference/generate_vae.py
 ```
 
-By default, 10 random samples are generated.
+The default number of generated samples is 10.
 
-To specify another number:
+To generate a different number:
 
 ```bash
 python inference/generate_vae.py --num-samples 20
 ```
 
-Outputs are automatically written under:
+Outputs are automatically saved under:
 
 ```text
 inference_outputs/
 └── vae/
     └── run_YYYYMMDD_HHMMSS/
         ├── samples/
+        │   ├── vae_sample_01.png
+        │   ├── ...
+        │   └── vae_sample_XX.png
         ├── vae_generated_grid.png
         └── run_info.txt
 ```
 
-VAE inference is relatively fast because generation requires only sampling a latent vector and passing it through the decoder.
+VAE generation is fast because a sample is produced by drawing a latent vector from a Gaussian distribution and passing it through the decoder once.
 
 ---
 
 ## DDPM Inference
 
-Run:
+Make sure `ddpm_best.pt` exists in:
+
+```text
+checkpoints/ddpm_best.pt
+```
+
+Then run:
 
 ```bash
 python inference/generate_ddpm.py
 ```
 
-To specify the number of generated samples:
+The default number of generated samples is 10.
+
+To generate a different number:
 
 ```bash
 python inference/generate_ddpm.py --num-samples 20
 ```
 
-Outputs are automatically written under:
+Outputs are automatically saved under:
 
 ```text
 inference_outputs/
 └── ddpm/
     └── run_YYYYMMDD_HHMMSS/
         ├── samples/
+        │   ├── ddpm_sample_01.png
+        │   ├── ...
+        │   └── ddpm_sample_XX.png
         ├── ddpm_generated_grid.png
         └── run_info.txt
 ```
 
-DDPM inference is significantly slower than VAE inference because each generated sample is produced through **1,000 iterative reverse-diffusion steps**.
+DDPM generation is significantly slower than VAE generation because it performs **1,000 sequential reverse-diffusion steps**.
 
-The final DDPM checkpoint contains both raw and EMA model weights. The inference pipeline uses the **EMA weights** for generation.
+The final checkpoint contains both standard model weights and EMA weights. The standalone inference pipeline loads the **EMA weights** used for final sampling.
 
 ---
 
 # Reproducing the Experimental Results
 
-Two levels of reproduction are supported.
+Two reproduction workflows are provided.
 
-## Option 1 — Reproduce Using the Final Checkpoints
+## Option 1 — Use the Final Trained Models
 
-For generation only, download the pretrained checkpoints and run the inference scripts described above.
+For quick generation without retraining:
 
-This reproduces the final model inference workflow without retraining.
+1. Clone the repository.
+2. Install the dependencies.
+3. Download:
+   - `vae_best.pt`
+   - `ddpm_best.pt`
+4. Place both files inside `checkpoints/`.
+5. Run either inference pipeline.
+
+```bash
+python inference/generate_vae.py
+```
+
+or:
+
+```bash
+python inference/generate_ddpm.py
+```
+
+This reproduces the final inference workflow using the trained models.
 
 ---
 
-## Option 2 — Reproduce the Full Experiments
+## Option 2 — Reproduce Training and Evaluation
 
-To reproduce training and evaluation from scratch, use the final notebooks.
+To reproduce the experiments from scratch, use the three final notebooks.
 
-### Step 1 — Train and Evaluate the VAE
+---
+
+## Step 1 — Train and Evaluate the VAE
 
 Open:
 
@@ -250,7 +294,7 @@ notebooks/VAE-Final.ipynb
 
 Run the notebook from top to bottom.
 
-The final VAE experiment uses:
+Final VAE configuration:
 
 | Configuration | Value |
 |---|---:|
@@ -264,11 +308,20 @@ The final VAE experiment uses:
 | Optimizer | Adam |
 | Best checkpoint epoch | 75 |
 
-The notebook performs training, validation, reconstruction analysis, random generation, and final quantitative evaluation.
+The notebook performs:
+
+- Dataset preparation
+- VAE training
+- Validation
+- Reconstruction evaluation
+- Random generation
+- Final 10,000-sample generation
+- Quantitative evaluation
+- Training-history export
 
 ---
 
-### Step 2 — Train and Evaluate the DDPM
+## Step 2 — Train and Evaluate the DDPM
 
 Open:
 
@@ -278,7 +331,7 @@ notebooks/ddpm-Final.ipynb
 
 Run the notebook from top to bottom.
 
-The final DDPM experiment uses:
+Final DDPM configuration:
 
 | Configuration | Value |
 |---|---:|
@@ -294,23 +347,25 @@ The final DDPM experiment uses:
 | EMA decay | 0.9999 |
 | Training objective | Noise-prediction MSE |
 
-The DDPM predicts the noise added to an image at a randomly selected diffusion timestep. Generation starts from Gaussian noise and iteratively performs the learned reverse-diffusion process.
+The DDPM learns to predict Gaussian noise added to images at randomly selected diffusion timesteps.
 
-The final generation pipeline uses the EMA model weights.
+Generation begins from Gaussian noise and applies the learned reverse process for 1,000 timesteps.
+
+The final evaluation and standalone inference pipeline use the EMA model weights.
 
 ---
 
-### Step 3 — Reproduce the Final Comparison
+## Step 3 — Reproduce the Final Comparison
 
-After obtaining the final outputs from both models, run:
+After obtaining the final VAE and DDPM evaluation outputs, open:
 
 ```text
 notebooks/ddpm-vs-vae-final-comparison.ipynb
 ```
 
-The comparison notebook loads the final evaluation results for both models and produces the final quantitative and qualitative comparisons.
+Run the notebook from top to bottom.
 
-These include:
+The comparison notebook produces:
 
 - FID comparison
 - KID comparison
@@ -318,13 +373,35 @@ These include:
 - Precision comparison
 - Recall comparison
 - F-score comparison
-- Side-by-side qualitative generated-sample comparison
+- Side-by-side qualitative comparison of generated samples
+- Final comparison CSV and JSON files
+
+---
+
+# Evaluation Protocol
+
+Both models were evaluated using:
+
+- **10,000 generated samples**
+- **10,000 real CIFAR-10 test images**
+
+Shared generative metrics:
+
+- Fréchet Inception Distance (FID)
+- Kernel Inception Distance (KID)
+- Inception Score
+- Generative Precision
+- Generative Recall
+- F-score
+
+The VAE was additionally evaluated using deterministic reconstruction metrics:
+
+- Mean Squared Error (MSE)
+- Peak Signal-to-Noise Ratio (PSNR)
 
 ---
 
 # Final Results
-
-Both models were evaluated using **10,000 generated samples** and **10,000 real CIFAR-10 samples**.
 
 | Metric | DDPM | VAE | Better |
 |---|---:|---:|---|
@@ -335,7 +412,7 @@ Both models were evaluated using **10,000 generated samples** and **10,000 real 
 | Recall ↑ | **0.2711** | 0.0000 | DDPM |
 | F-score ↑ | **0.4073** | 0.0000 | DDPM |
 
-The final VAE reconstruction results were:
+Final VAE reconstruction metrics:
 
 | Metric | Value |
 |---|---:|
@@ -344,29 +421,39 @@ The final VAE reconstruction results were:
 
 ---
 
-# Interpretation
+# Results Interpretation
 
-The DDPM achieved substantially better FID, KID, Inception Score, Recall, and F-score, indicating stronger overall generative quality and better coverage of the target data distribution.
+The DDPM achieved substantially better:
 
-The VAE achieved higher Precision, but its zero measured Recall indicates very limited coverage under the selected precision/recall evaluation procedure. Qualitatively, VAE samples generally preserve plausible colors and coarse image structure but are noticeably blurrier and less semantically defined.
+- FID
+- KID
+- Inception Score
+- Recall
+- F-score
 
-DDPM samples more frequently contain recognizable object-like structures and better resemble the visual characteristics of CIFAR-10.
+These results indicate stronger overall unconditional generation quality and better coverage of the CIFAR-10 image distribution.
 
-This illustrates the main practical trade-off observed in the project:
+The VAE achieved higher Precision, but its measured Recall was zero under the selected precision/recall evaluation protocol.
 
-**VAE provides fast, direct generation and an explicit latent representation, while DDPM provides substantially stronger sample quality at the cost of much slower iterative generation.**
+Qualitatively, VAE samples generally preserve plausible colors and coarse object structure but appear smoother and blurrier.
+
+DDPM samples more frequently contain recognizable object-like structures and stronger semantic coherence.
+
+The main practical trade-off observed in this project is:
+
+> **VAE provides fast direct generation and an explicit latent representation, while DDPM provides substantially stronger image-generation quality at the cost of much slower iterative sampling.**
 
 ---
 
 # Results and Figures
 
-Final experiment artifacts are available under:
+Final experiment artifacts are stored under:
 
 ```text
 results/
 ```
 
-### VAE
+## VAE Results
 
 ```text
 results/vae/
@@ -374,13 +461,15 @@ results/vae/
 
 Contains:
 
-- Final evaluation metrics
-- Training history
+- `vae_final_metrics.json`
+- `vae_training_history.csv`
 - Training graphs
-- Final generated sample grid
-- Individual report samples
+- Generated sample grid
+- Ten representative generated samples
 
-### DDPM
+---
+
+## DDPM Results
 
 ```text
 results/ddpm/
@@ -388,13 +477,15 @@ results/ddpm/
 
 Contains:
 
-- Final evaluation metrics
-- Training history
+- `ddpm_final_metrics.json`
+- `ddpm_training_history.csv`
 - Training graphs
-- Final generated sample grid
-- Individual report samples
+- Generated sample grid
+- Ten representative generated samples
 
-### Model Comparison
+---
+
+## VAE vs DDPM Comparison
 
 ```text
 results/comparison/
@@ -402,56 +493,75 @@ results/comparison/
 
 Contains:
 
-- FID comparison
-- KID comparison
-- Inception Score comparison
-- Precision / Recall / F-score comparison
-- Qualitative VAE vs DDPM comparison
-- Final comparison metrics
+- Final metrics comparison
+- FID comparison graph
+- KID comparison graph
+- Inception Score comparison graph
+- Precision / Recall / F-score graph
+- Side-by-side qualitative comparison
 
 ---
 
 # Technical Report
 
-The complete technical report is available in:
+The full technical report is available at:
 
 ```text
 docs/VAE-vs-DDPM-Report.pdf
 ```
 
-It documents:
+The report documents:
 
-- Dataset selection and preprocessing
-- VAE architecture and training
-- DDPM architecture and diffusion process
-- Experimental methodology
-- Quantitative evaluation
-- Qualitative comparison
-- Architectural differences
+- Dataset selection
+- Dataset preprocessing
+- VAE architecture
+- DDPM architecture
+- Training methodology
+- Evaluation protocol
+- Quantitative results
+- Qualitative results
+- Model comparison
 - Limitations
 - Conclusions
 
 ---
 
-# Notes on Reproducibility
+# Reproducibility Notes
 
-Training deep generative models is stochastic. Exact generated images may differ between runs because generation begins from randomly sampled latent vectors or Gaussian noise.
+Deep generative model training is stochastic.
 
-Small differences in training results may also occur depending on:
+Exact generated images may therefore differ between runs because both models begin generation from randomly sampled latent variables or Gaussian noise.
+
+Small differences in training metrics may also occur because of:
 
 - Random initialization
 - GPU hardware
 - CUDA/cuDNN behavior
 - Library versions
-- Numerical precision
+- Floating-point precision
 
-The provided checkpoints correspond to the final experiments reported in this repository.
+The checkpoints available in the **v1.0 GitHub Release** correspond to the final trained models used in this project.
 
-The metrics stored under `results/` are the final reported experimental results.
+The metrics stored under `results/` correspond to the final reported experiments.
 
 ---
 
-# Task
+# Pretrained Checkpoints
+
+GitHub Release:
+
+**https://github.com/Islam-Hisham-2004/generative-models-vae-ddpm/releases/tag/v1.0**
+
+Files:
+
+```text
+vae_best.pt
+ddpm_best.pt
+```
+
+---
+
+# Task Information
 
 **Task Code:** GenCV003  
 **Position:** CV Engineer
@@ -464,5 +574,5 @@ The assignment required:
 - Quantitative benchmarking
 - Qualitative comparison
 - Discussion of diversity, realism, and thematic consistency
-- Technical report
-- Reproducible GitHub repository
+- Detailed technical report
+- GitHub repository with instructions to reproduce the results
